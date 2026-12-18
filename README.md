@@ -1,5 +1,5 @@
 # ⚽ Predictive Football
-
+Live App:[Click here to launch Predictive Football](https://kickpredict-da7iqrsiot7v5vbuffjgoe.streamlit.app)
 **Can a team's last five league matches help predict its next result?**
 
 Predictive Football (repository `kickpredict`) is a Programming for Data Science term project exploring that question across six European football leagues. The Streamlit app lets fans choose a fixture or two clubs, compare their recent form and see three estimated probabilities for the result.
