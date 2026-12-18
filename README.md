@@ -6,7 +6,7 @@ Predictive Football (repository `kickpredict`) is a Programming for Data Science
 
 | | |
 | --- | --- |
-| **Student** | Ali Baran Yılmaz · student number: _to be added_ |
+| **Student** | Ali Baran Yılmaz · student number 0515220029 |
 | **Course** | Programming for Data Science, term project |
 | **Live app** | _Streamlit Community Cloud link to be added after deployment_ |
 
