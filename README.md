@@ -89,6 +89,7 @@ This example provides a small manual check for the feature calculation. Changing
 | Feature importance | Random Forest importance and chi-squared scores on the training seasons, as ranked tables and bar charts, plus a top-k comparison |
 | Model evaluation | Chronological split, the pipeline, why Random Forest, accuracy, error rate, the home-win baseline and a confusion matrix |
 | Match predictor | Upcoming fixture or team selectors (or a what-if form), three probabilities, a form radar chart and test performance |
+| My team (extra) | Pick a favourite team in the sidebar (remembered in the page link): league position, last five results, cumulative points, the league table and a prediction for its next match |
 
 ## Evaluation
 

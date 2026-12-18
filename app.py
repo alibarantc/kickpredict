@@ -11,8 +11,8 @@ import streamlit as st
 from kickpredict import config
 from kickpredict.data import build_dataset
 from kickpredict.model import evaluate, make_pipeline, modelling_rows, split
-from kickpredict.ui import (importance, model_tab, overview, predict, preprocessing, style,
-                            visuals)
+from kickpredict.ui import (importance, model_tab, my_team, overview, predict, preprocessing,
+                            style, visuals)
 
 st.set_page_config(page_title="Predictive Football", page_icon="⚽", layout="wide")
 style.inject()
@@ -61,6 +61,8 @@ ctx = {
 # ----------------------------------------------------------------- sidebar
 with st.sidebar:
     st.markdown("## ⚽ Predictive Football")
+    ctx["fav_league"], ctx["fav_team"] = my_team.picker(matches)
+    st.divider()
     st.caption("Random Forest · last-5-match form · 6 European leagues")
     c1, c2 = st.columns(2)
     c1.metric("Test accuracy", f"{metrics['accuracy']:.1%}")
@@ -84,7 +86,8 @@ if DEMO:
                icon="🧪")
 
 tabs = st.tabs(["📋 Data overview", "📊 Visualization", "🧹 Pre-processing",
-                "🏅 Feature importance", "🌲 Model", "🔮 Predict a match"])
-for tab, page in zip(tabs, [overview, visuals, preprocessing, importance, model_tab, predict]):
+                "🏅 Feature importance", "🌲 Model", "🔮 Predict a match", "⭐ My team"])
+pages = [overview, visuals, preprocessing, importance, model_tab, predict, my_team]
+for tab, page in zip(tabs, pages):
     with tab:
         page.render(ctx)

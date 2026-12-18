@@ -21,14 +21,25 @@ def _manual_inputs(col, side, defaults):
             "win": wins / 5, "sot": sot / 5}
 
 
-def _show_result(model, league, forms, home, away, used=None):
+def predict_probs(model, league, forms) -> pd.Series:
+    """Probabilities for H, D, A from both teams' form, via the fitted pipeline."""
     row = {f"{side}_{stat}": forms[side][stat]
            for side in ("home", "away") for stat in config.FORM_STATS}
     row["Div"] = league
     X_new = pd.DataFrame([row])[config.FEATURES]
-    # The same fitted pipeline as in training: encoding + forest.
+    # The same fitted pipeline as in training: imputation, encoding, forest.
     probs = pd.Series(model.predict_proba(X_new)[0], index=model.classes_)
-    probs = probs.reindex(config.CLASS_ORDER, fill_value=0)
+    return probs.reindex(config.CLASS_ORDER, fill_value=0)
+
+
+def upcoming_fixtures(raw: pd.DataFrame, league: str) -> pd.DataFrame:
+    fixtures = raw[(raw["Div"] == league) & raw["FTR"].isna()].copy()
+    fixtures["Date"] = pd.to_datetime(fixtures["Date"], dayfirst=True, errors="coerce")
+    return fixtures.dropna(subset=["Date"]).sort_values("Date")
+
+
+def _show_result(model, league, forms, home, away, used=None):
+    probs = predict_probs(model, league, forms)
     best = probs.idxmax()
     label = {"H": f"{home} win", "D": "Draw", "A": f"{away} win"}
 
@@ -76,12 +87,10 @@ def render(ctx):
     with left:
         st.subheader("Predict a fixture")
         leagues = list(config.LEAGUES)
-        league = st.selectbox("League", leagues, index=leagues.index("T1"),
+        default = ctx.get("fav_league") or "T1"
+        league = st.selectbox("League", leagues, index=leagues.index(default),
                               format_func=config.LEAGUES.get)
-        raw = ctx["raw"]
-        fixtures = raw[(raw["Div"] == league) & raw["FTR"].isna()].copy()
-        fixtures["Date"] = pd.to_datetime(fixtures["Date"], dayfirst=True, errors="coerce")
-        fixtures = fixtures.dropna(subset=["Date"]).sort_values("Date")
+        fixtures = upcoming_fixtures(ctx["raw"], league)
         modes = ([UPCOMING] if len(fixtures) else []) + [AUTO, MANUAL]
         mode = st.radio("Input", modes, horizontal=True,
                         help="In every mode the form values are passed through the same "
