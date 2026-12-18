@@ -4,11 +4,12 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from . import config
 
-KEEP_COLUMNS = ["Div", "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR"]
+KEEP_COLUMNS = ["Div", "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG", "FTR", "HST", "AST"]
 
 
 def download(leagues=None, seasons=None, raw_dir: Path = config.RAW_DIR, overwrite=False):
@@ -101,10 +102,12 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
 def team_view(matches: pd.DataFrame) -> pd.DataFrame:
     """One row per team per match, with the score read from that team's side."""
     cols = ["match_id", "Div", "Date"]
+    hst = matches["HST"] if "HST" in matches else np.nan
+    ast = matches["AST"] if "AST" in matches else np.nan
     home = matches[cols].assign(
-        team=matches["HomeTeam"], gs=matches["FTHG"], gc=matches["FTAG"])
+        team=matches["HomeTeam"], gs=matches["FTHG"], gc=matches["FTAG"], sot=hst)
     away = matches[cols].assign(
-        team=matches["AwayTeam"], gs=matches["FTAG"], gc=matches["FTHG"])
+        team=matches["AwayTeam"], gs=matches["FTAG"], gc=matches["FTHG"], sot=ast)
     long = pd.concat([home, away], ignore_index=True)
     long["win"] = (long["gs"] > long["gc"]).astype(float)
     long["ppm"] = 3 * long["win"] + (long["gs"] == long["gc"]).astype(float)
@@ -121,8 +124,11 @@ def add_form_features(matches: pd.DataFrame, window: int = config.WINDOW) -> pd.
     long = team_view(matches)
     grouped = long.groupby(["Div", "team"], sort=False)
     for stat in config.FORM_STATS:
+        # Results are always known: require the full window. Match statistics can
+        # be missing, so shots on target only needs 3 of the last 5 matches.
+        needed = window if stat in config.RESULT_STATS else 3
         long[f"form_{stat}"] = grouped[stat].transform(
-            lambda s: s.shift(1).rolling(window, min_periods=window).mean())
+            lambda s, n=needed: s.shift(1).rolling(window, min_periods=n).mean())
     form = long[["match_id", "team"] + [f"form_{s}" for s in config.FORM_STATS]]
 
     out = matches.copy()
@@ -143,7 +149,10 @@ def latest_form(matches: pd.DataFrame, league: str, team: str,
     recent = long[long["team"] == team].tail(window)
     if len(recent) < window:
         return None, recent
-    return {stat: recent[stat].mean() for stat in config.FORM_STATS}, recent
+    form = {stat: recent[stat].mean() for stat in config.FORM_STATS}
+    if recent["sot"].notna().sum() < 3:
+        form["sot"] = np.nan  # imputed by the model pipeline, as in training
+    return form, recent
 
 
 def build_dataset(raw_dir: Path = config.RAW_DIR):

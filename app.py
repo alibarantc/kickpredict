@@ -52,7 +52,7 @@ ctx = {
     "train": lambda features: train_model(tuple(features), data_version),
     "train_label": ", ".join(config.season_label(s) for s in config.TRAIN_SEASONS),
     "test_label": ", ".join(config.season_label(s) for s in config.TEST_SEASONS),
-    "source_name": "Football-Data.co.uk – historical football results",
+    "source_name": config.SOURCE_NAME,
     "source_url": config.SOURCE_PAGE,
 }
 
@@ -70,7 +70,7 @@ with st.sidebar:
                f"{ctx['test_label']} ({len(X_test):,} matches).")
     st.divider()
     st.caption(f"🟢 Data up to **{matches['Date'].max():%d %b %Y}**")
-    st.caption(f"Source: [Football-Data.co.uk]({config.SOURCE_PAGE})")
+    st.caption(f"Source: [ESPN soccer scoreboards]({config.SOURCE_PAGE})")
 
 # -------------------------------------------------------------------- page
 st.title("⚽ Kick Predict")

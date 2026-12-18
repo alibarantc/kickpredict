@@ -40,16 +40,17 @@ def render(ctx):
         m2.metric("Latest match", f"{matches['Date'].max():%d.%m.%Y}")
 
     st.markdown(
-        "**Predictive variables.** The source only contains scores, so the predictors "
-        "are built from them: for each team, its last 5 league matches *before* the "
-        "fixture (home and away games, carried across seasons within the same league).")
+        "**Predictive variables.** The source gives one row per match (score and match "
+        "statistics). The predictors describe each team's form over its last 5 league "
+        "matches *before* the fixture (home and away games, carried across seasons "
+        "within the same league). Match statistics of the fixture itself are never used.")
     st.dataframe(pd.DataFrame({
         "variable": config.FEATURES,
         "meaning": [charts.LABELS[f] for f in config.FEATURES],
         "type": ["numeric"] * len(config.NUMERIC_FEATURES) + ["categorical"],
     }), hide_index=True, width="stretch")
-    st.caption("The score of the match itself (FTHG, FTAG) is never a predictor. It is "
-               "only used to update form for later matches.")
+    st.caption("The score and statistics of the match itself (FTHG, FTAG, HST, AST, ...) "
+               "are never predictors. They are only used to update form for later matches.")
 
     st.subheader("Data preview")
     st.dataframe(raw.head(10), width="stretch")

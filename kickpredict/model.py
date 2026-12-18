@@ -5,6 +5,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_selection import chi2
+from sklearn.impute import SimpleImputer
 from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
@@ -18,7 +19,7 @@ def modelling_rows(featured: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     Returns the eligible rows and how many rows were excluded and why.
     """
     in_scope = featured[featured["Season"].isin(config.TRAIN_SEASONS + config.TEST_SEASONS)]
-    eligible = in_scope.dropna(subset=config.NUMERIC_FEATURES)
+    eligible = in_scope.dropna(subset=config.REQUIRED_FEATURES)
     info = {"in scope": len(in_scope), "eligible": len(eligible),
             "excluded (fewer than 5 earlier matches)": len(in_scope) - len(eligible)}
     return eligible, info
@@ -42,7 +43,9 @@ def make_pipeline(features=None, **rf_params) -> Pipeline:
     features = features or config.FEATURES
     numeric = [f for f in features if f in config.NUMERIC_FEATURES]
     categorical = [f for f in features if f in config.CATEGORICAL_FEATURES]
-    transformers = [("num", "passthrough", numeric)]
+    # Missing shots-on-target form is filled with the training median; the
+    # imputer is fitted inside the pipeline, so it never sees the test season.
+    transformers = [("num", SimpleImputer(strategy="median"), numeric)]
     if categorical:
         transformers.append(
             ("cat", OneHotEncoder(handle_unknown="ignore"), categorical))
@@ -84,7 +87,9 @@ def forest_importance(model: Pipeline) -> pd.DataFrame:
 
 def chi2_scores(X_train: pd.DataFrame, y_train) -> pd.DataFrame:
     """Chi-squared test of each non-negative numeric form value against FTR."""
-    scores, p_values = chi2(X_train[config.NUMERIC_FEATURES], y_train)
+    X = X_train[config.NUMERIC_FEATURES]
+    X = X.fillna(X.median())  # chi2 cannot handle gaps; training medians only
+    scores, p_values = chi2(X, y_train)
     return (pd.DataFrame({"feature": config.NUMERIC_FEATURES, "chi2": scores,
                           "p_value": p_values})
             .sort_values("chi2", ascending=False).reset_index(drop=True))

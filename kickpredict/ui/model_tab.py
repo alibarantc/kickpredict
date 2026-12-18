@@ -34,11 +34,11 @@ def render(ctx):
         st.code(
             "model = Pipeline([\n"
             "    ('prep', ColumnTransformer([\n"
-            "        ('num', 'passthrough', NUMERIC_FEATURES),\n"
+            "        ('num', SimpleImputer(strategy='median'), NUMERIC_FEATURES),\n"
             "        ('cat', OneHotEncoder(handle_unknown='ignore'), ['Div'])])),\n"
             "    ('classifier', RandomForestClassifier(\n"
             "        n_estimators=400, min_samples_leaf=20, random_state=42))])\n\n"
-            "model.fit(X_train, y_train)    # encoder and forest see training seasons only\n"
+            "model.fit(X_train, y_train)    # imputer, encoder and forest: training seasons only\n"
             "y_pred = model.predict(X_test)  # same fitted steps applied to the test season",
             language="python")
         st.markdown(

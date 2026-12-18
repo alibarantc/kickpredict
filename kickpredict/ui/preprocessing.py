@@ -50,21 +50,39 @@ def render(ctx):
         c2.dataframe(pd.DataFrame([form]).rename(columns=config.FORM_STATS).round(2),
                      hide_index=True)
 
-    missing = featured[config.NUMERIC_FEATURES].isna().sum()
+    st.markdown("#### Missing values")
+    stat_cols = [c for c in ["HST", "AST", "HS", "AS", "HPOS", "APOS"] if c in matches]
+    raw_missing = matches[["FTHG", "FTAG", "FTR"] + stat_cols].isna().mean()
     st.markdown(
-        "**Missing values.** Completed matches in the source have no missing scores. "
-        "Missing values appear only in the constructed features: a team's first five "
-        "matches in a league (start of the data, newly promoted clubs) have no full "
-        "form window. These rows are **dropped, not imputed**, because filling them with "
-        "an average form would invent a history that did not exist. Afterwards there "
-        "are no missing values, so the pipeline needs no imputer.")
+        "Scores and results of completed matches are never missing. **Match statistics "
+        f"are missing for {raw_missing[stat_cols].max():.1%} of the matches** (ESPN did "
+        "not publish them for those games).")
+    st.dataframe(raw_missing.rename("share missing").to_frame().T.style.format("{:.1%}"),
+                 width="stretch")
+    missing_before = featured[config.NUMERIC_FEATURES].isna().sum()
+    st.markdown(
+        "Two different decisions follow from this:\n"
+        "- **Result-based form** (goals, points, win rate) is missing only for a team's "
+        "first five matches in a league (start of the data, newly promoted clubs). These "
+        "rows are **dropped**: inventing an average history for a team that has none "
+        "would be misleading.\n"
+        "- **Shots-on-target form** needs at least 3 of the last 5 matches with "
+        "statistics; otherwise it is missing. These values are **imputed with the "
+        "median**, because the rest of the row is valid and the median is robust to the "
+        "skewed shot counts. The median is learned from the training seasons only, by a "
+        "`SimpleImputer` inside the model pipeline.")
+    eligible_missing = eligible[config.NUMERIC_FEATURES].isna().sum()
+    imputer = model.named_steps["prep"].named_transformers_["num"]
+    medians = pd.Series(imputer.statistics_, index=config.NUMERIC_FEATURES)
     st.dataframe(pd.DataFrame({
-        "missing before": missing,
-        "missing after": eligible[config.NUMERIC_FEATURES].isna().sum(),
+        "missing (all matches)": missing_before,
+        "missing after dropping rows": eligible_missing,
+        "missing after imputation": 0,
+        "training median used": medians.round(2),
     }).rename(index=LABELS).T, width="stretch")
     info = ctx["eligibility"]
     st.caption(f"{info['in scope']:,} matches in the training and test seasons → "
-               f"{info['eligible']:,} with a full form window for both teams.")
+               f"{info['eligible']:,} with a full result-based form window for both teams.")
 
     # 3 --------------------------------------------------------------- correlation
     st.subheader("3 · Correlation analysis")
@@ -103,6 +121,12 @@ def render(ctx):
              .reindex(columns=config.CLASS_ORDER, fill_value=0)
              .rename(columns=config.CLASS_NAMES))
     c2.dataframe(table.style.format("{:.0%}"), width="stretch")
+    st.markdown(
+        f"Reading the bands: with **strong** home form the home side wins "
+        f"{table.iloc[2, 0]:.0%} of matches; with **poor** home form only "
+        f"{table.iloc[0, 0]:.0%}, while away wins reach "
+        f"{table.iloc[0, 2]:.0%}. Form clearly shifts the odds, but no band makes "
+        "one result certain.")
 
     # 5 --------------------------------------------------------------- encoding
     st.subheader("5 · One-hot encoding of the league")

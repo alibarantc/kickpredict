@@ -2,10 +2,13 @@
 
 **Can a team's last five league matches help predict its next result?**
 
-Kick Predict is a Programming for Data Science term project exploring that question across six European football leagues. The planned Streamlit app will let fans choose two clubs, compare their recent form and see three estimated probabilities for a fixture.
+Kick Predict is a Programming for Data Science term project exploring that question across six European football leagues. The Streamlit app lets fans choose a fixture or two clubs, compare their recent form and see three estimated probabilities for the result.
 
-> **Project status • Planning**  
-> This README describes the intended experiment. The application, evaluation results and public demo are pending.
+| | |
+| --- | --- |
+| **Student** | Ali Baran Yılmaz · student number: _to be added_ |
+| **Course** | Programming for Data Science, term project |
+| **Live app** | _Streamlit Community Cloud link to be added after deployment_ |
 
 [Data](#data-and-coverage) · [Features](#from-results-to-form) · [Evaluation](#evaluation) · [Run locally](#local-setup) · [References](#references)
 
@@ -25,20 +28,20 @@ The three probabilities should sum to 100% before rounding. A leading outcome of
 
 ## Data and coverage
 
-The proposed source is [Football-Data.co.uk](https://www.football-data.co.uk/data.php). The initial scope covers four seasons from 2022/23 through 2025/26, with one CSV per league and season.
+The data comes from ESPN's public soccer scoreboards ([espn.com/soccer/scoreboard](https://www.espn.com/soccer/scoreboard)), read through the JSON feed that the ESPN website itself uses (`site.api.espn.com/apis/site/v2/sports/soccer/<league>/scoreboard?dates=YYYYMM`). It covers five seasons, 2022/23 through the running 2026/27 season (until 14 December 2026), with **9,361 fixtures**, of which **9,287 are completed**.
 
-| Country | Competition | File code |
-| --- | --- | --- |
-| England | Premier League | E0 |
-| Spain | La Liga | SP1 |
-| Italy | Serie A | I1 |
-| Germany | Bundesliga | D1 |
-| France | Ligue 1 | F1 |
-| Türkiye | Süper Lig | T1 |
+The original plan was [Football-Data.co.uk](https://www.football-data.co.uk/data.php). That site could not be reached from the author's networks in Türkiye (blocked by the mobile operator and intercepted by a campus firewall), so the project switched to ESPN, which also adds match statistics. The code still reads files in the same column layout, so Football-Data CSVs can be dropped into `data/raw/` instead.
 
-[Example CSV for the 2024/25 Süper Lig](https://www.football-data.co.uk/mmz4281/2425/T1.csv)
+| Country | Competition | Code in this project | ESPN league |
+| --- | --- | --- | --- |
+| England | Premier League | E0 | eng.1 |
+| Spain | La Liga | SP1 | esp.1 |
+| Italy | Serie A | I1 | ita.1 |
+| Germany | Bundesliga | D1 | ger.1 |
+| France | Ligue 1 | F1 | fra.1 |
+| Türkiye | Süper Lig | T1 | tur.1 |
 
-The planned loader will retrieve the files directly from the provider for league match prediction. Source files will stay outside version control. The app should report missing files and the most recent completed match date so users can see the coverage of each league.
+The converted data is stored in the repository as one CSV per league and season (`data/raw/T1_2526.csv` and so on, under 1 MB in total), so the deployed app does not depend on ESPN being reachable. `scripts/fetch_espn.py` downloads the scoreboards again (2 seconds between requests, raw responses cached in `data/cache/`, which is not committed) and rebuilds the CSVs. ESPN's feed is undocumented and is used here for non-commercial, educational purposes only. Only factual match data (teams, scores and team statistics) is stored; there is no personal data.
 
 ### Fields used
 
@@ -49,6 +52,8 @@ The planned loader will retrieve the files directly from the provider for league
 | `HomeTeam`, `AwayTeam` | Clubs in the fixture | Look up each side's earlier matches |
 | `FTHG`, `FTAG` | Full-time home and away goals | Update form after the result is known |
 | `FTR` | Full-time result | Label for training and evaluation |
+| `HST`, `AST` | Home and away shots on target | Shots-on-target form (missing for about 8% of matches) |
+| `HS`, `AS`, `HC`, `AC`, `HF`, `AF`, `HPOS`, `APOS` | Shots, corners, fouls, possession | Kept for exploration |
 
 ## From results to form
 
@@ -60,8 +65,9 @@ For each club, collect its five most recent completed league matches before the 
 | Goals conceded per match | Goals scored by opponents ÷ 5 |
 | Points per match | (3 × wins + draws) ÷ 5 |
 | Win rate | Wins ÷ 5 |
+| Shots on target per match | Shots on target by the club ÷ matches with statistics (at least 3 of the 5) |
 
-Computing these values separately for both clubs produces eight numeric predictors. The initial design carries recent results across seasons within the same league. If either team has fewer than five earlier results, the app should explain why the fixture is unavailable.
+Computing these values separately for both clubs produces ten numeric predictors. The league code is added as one categorical predictor. The initial design carries recent results across seasons within the same league. If either team has fewer than five earlier results, the app should explain why the fixture is unavailable.
 
 ### Worked example
 
@@ -73,35 +79,38 @@ Suppose a club's previous scores were **2–1, 0–0, 1–2, 3–0 and 1–1**, 
 
 This example provides a small manual check for the feature calculation. Changing the score of the match being predicted must leave all eight inputs for that match unchanged.
 
-## Planned Streamlit sections
+## Streamlit sections
 
 | Section | What the user can inspect |
 | --- | --- |
 | Data overview | Source, row counts, sample fixtures, column types and the frequency of H, D and A |
 | Visual analysis | A histogram of recent scoring rates and a box plot of points per match by outcome, each with a written interpretation |
-| Preparation | Date conversion, missing results, duplicate checks, before-and-after examples and a correlation heatmap |
-| Feature importance | A ranked table and bar chart showing the contribution of each input to the fitted forest |
+| Preparation | Date conversion, unplayed fixtures, duplicate checks, missing-value handling (dropping vs. median imputation), a correlation heatmap, form bands and one-hot encoding, each with before-and-after views, plus the scale check |
+| Feature importance | Random Forest importance and chi-squared scores on the training seasons, as ranked tables and bar charts, plus a top-k comparison |
 | Model evaluation | Training and test periods, sample sizes, accuracy, error rate and a simple baseline |
-| Match predictor | League and team selectors, side-by-side form, three probabilities and test performance |
+| Match predictor | Upcoming fixture or team selectors (or a what-if form), three probabilities, a form radar chart and test performance |
 
 ## Evaluation
 
-The proposed **Random Forest** classifier can combine several conditions, such as a strong home attack facing an away defence that recently conceded few goals. Tree splits compare one variable with a threshold, so the initial model will use the original units. A fixed random seed will make repeated runs easier to compare.
+The **Random Forest** classifier can combine several conditions, such as a strong home attack facing an away defence that recently conceded few goals. Tree splits compare one variable with a threshold, so the model uses the original units without normalization. A fixed random seed (`random_state=42`) makes repeated runs identical. The scikit-learn `Pipeline` contains a median `SimpleImputer` for the numeric inputs, a `OneHotEncoder` for the league and a `RandomForestClassifier` (400 trees, `min_samples_leaf=20`).
 
 1. Parse dates, check for duplicate fixtures and exclude incomplete results. Record the number of rows removed at each step.
 2. Build each match's inputs before adding that match's score to either team's history.
 3. Train on eligible matches from 2022/23 through 2024/25. Fit any learned preprocessing and compute feature importance on training data only.
-4. Evaluate on 2025/26 in date order. Keep the model fixed while updating form after each completed match day. This simulates predicting one round at a time.
+4. Evaluate on 2025/26. The model stays fixed, while each test match uses the form known just before it was played.
 5. Compare the model with always predicting a home win on the same fixtures. Inspect a confusion matrix to see how often the model recognises draws.
 
-**Accuracy** is the share of correct predictions. **Error rate** is one minus accuracy. The results table will be populated after the experiment runs from this repository.
+**Accuracy** is the share of correct predictions. **Error rate** is one minus accuracy. The results below come from running the code in this repository on the data in `data/raw/` (data up to 14 December 2026).
 
 | Test measure | Result |
 | --- | --- |
-| Eligible fixtures | Pending |
-| Always-home-win accuracy | Pending |
-| Random Forest accuracy | Pending |
-| Random Forest error rate | Pending |
+| Training fixtures (2022/23–2024/25) | 5,961 |
+| Test fixtures (2025/26) | 2,017 |
+| Always-home-win accuracy | 43.6% |
+| Random Forest accuracy | 48.4% |
+| Random Forest error rate | 51.6% |
+
+The model predicts a draw for almost no matches, so most draws are counted as errors. Shots on target over the last five matches is the most important input for the forest.
 
 ### Interpretation and limitations
 
@@ -112,7 +121,7 @@ The proposed **Random Forest** classifier can combine several conditions, such a
 
 ## Local setup
 
-These Windows PowerShell commands are for use **once the application files are added**. The planned entry point is `app.py`. The first data download will require internet access.
+These Windows PowerShell commands install the packages and start the app. The data is already in `data/raw/`, so no download is needed.
 
 ```powershell
 git clone https://github.com/alibarantc/kickpredict.git
@@ -124,22 +133,50 @@ python -m venv .venv
 
 In VS Code, open the cloned folder and select the Python interpreter inside `.venv`. Open the local URL printed by Streamlit.
 
+To refresh the data with the latest matches and run the tests:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\fetch_espn.py
+.\.venv\Scripts\python.exe -m pip install pytest
+.\.venv\Scripts\python.exe -m pytest tests
+```
+
+### Project structure
+
+```
+app.py                   Streamlit entry point (loads data, trains the cached model, lays out tabs)
+kickpredict/config.py    Leagues, seasons, feature names, paths
+kickpredict/data.py      Loading, cleaning and the last-5 form features
+kickpredict/model.py     Chronological split, pipeline, evaluation, importance
+kickpredict/charts.py    Plotly charts in one dark style
+kickpredict/sources_espn.py  ESPN download and conversion
+kickpredict/ui/          One module per tab
+scripts/                 Data download scripts
+tests/                   Checks for the form calculation and leakage
+data/raw/                One CSV per league and season
+```
+
 ## Release checklist
 
-- [ ] Verify league coverage and compare a calculated form record with the worked example.
-- [ ] Check that changing a future score cannot affect earlier predictions.
-- [ ] Run the app from a fresh clone and record the test results above.
+- [x] Verify league coverage and compare a calculated form record with the worked example (`tests/test_features.py`).
+- [x] Check that changing a future score cannot affect earlier predictions (`tests/test_features.py`).
+- [x] Run the app and record the test results above.
 - [ ] Add the course author details and complete the AI use statement.
 - [ ] Deploy to Streamlit Community Cloud, add the public link and test it in a signed-out browser.
 
 ## References
 
-- [Football-Data • historical league results](https://www.football-data.co.uk/data.php)
+- [ESPN • soccer scoreboards](https://www.espn.com/soccer/scoreboard) (data source, accessed 18 December 2026)
+- [Football-Data • historical league results](https://www.football-data.co.uk/data.php) (planned source, same column layout)
 - [Football-Data • column definitions](https://www.football-data.co.uk/notes.txt)
 - [pandas • rolling windows](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.rolling.html)
 - [scikit-learn • RandomForestClassifier](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html)
+- [scikit-learn • Pipeline, ColumnTransformer, SimpleImputer, OneHotEncoder, chi2](https://scikit-learn.org/stable/modules/compose.html)
+- [Plotly • Python graphing library](https://plotly.com/python/)
 - [Streamlit • documentation](https://docs.streamlit.io/)
 
 ## AI use statement
 
-ChatGPT helped interpret the assignment, explore project ideas, outline the evaluation and draft this README. It also generated and tested a separate exploratory prototype. Its results are excluded from the table above. The final statement should document any code or suggestions adopted in this repository, the tools used and the checks performed by the author.
+- **ChatGPT** helped interpret the assignment, explore project ideas, outline the evaluation and draft the first version of this README. It also generated and tested a separate exploratory prototype, whose results are not used here.
+- **Claude (Anthropic, via Claude Code)** was used for the data-source research, for downloading and converting the ESPN data, and to write most of the application code in this repository (`app.py`, the `kickpredict/` package, `scripts/` and `tests/`) and the README updates, following the design decisions above (form features, chronological split, Random Forest, leakage-free pipeline).
+- **How the output was checked:** the form calculation is tested against the worked example and a leakage test (`tests/test_features.py`); the app was run on the real data and every tab was opened without errors; the accuracy and error rate in the results table were produced by the code, not edited by hand. _The author will add here how they reviewed and understood each part of the code._

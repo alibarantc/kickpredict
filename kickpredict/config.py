@@ -9,9 +9,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = Path(os.environ.get("KICKPREDICT_RAW_DIR", ROOT / "data" / "raw"))
 
+# Main data source: ESPN's public scoreboard JSON (see kickpredict/sources_espn.py).
+SOURCE_NAME = "ESPN soccer scoreboards (public JSON, site.api.espn.com)"
+SOURCE_PAGE = "https://www.espn.com/soccer/scoreboard"
+# Alternative source with the same column layout (blocked on some Turkish networks).
 SOURCE_URL = "https://www.football-data.co.uk/mmz4281/{season}/{league}.csv"
-SOURCE_PAGE = "https://www.football-data.co.uk/data.php"
-NOTES_PAGE = "https://www.football-data.co.uk/notes.txt"
+FOOTBALL_DATA_PAGE = "https://www.football-data.co.uk/data.php"
 
 LEAGUES = {
     "E0": "Premier League (England)",
@@ -22,7 +25,7 @@ LEAGUES = {
     "T1": "Süper Lig (Türkiye)",
 }
 
-# Football-Data season codes: "2223" = 2022/23.
+# Season codes: "2223" = 2022/23.
 TRAIN_SEASONS = ["2223", "2324", "2425"]
 TEST_SEASONS = ["2526"]
 # Seasons used only to build up-to-date form for the prediction tab.
@@ -36,7 +39,13 @@ FORM_STATS = {
     "gc": "goals conceded per match",
     "ppm": "points per match",
     "win": "win rate",
+    "sot": "shots on target per match",
 }
+# Form values that must exist for a match to be used (results are always known).
+# "sot" comes from match statistics, which ESPN lacks for some matches: it may be
+# missing and is imputed inside the model pipeline.
+RESULT_STATS = ["gs", "gc", "ppm", "win"]
+REQUIRED_FEATURES = [f"{side}_{stat}" for side in ("home", "away") for stat in RESULT_STATS]
 NUMERIC_FEATURES = [f"{side}_{stat}" for side in ("home", "away") for stat in FORM_STATS]
 CATEGORICAL_FEATURES = ["Div"]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES

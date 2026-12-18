@@ -49,11 +49,15 @@ def render(ctx):
         f"- **Most important for the forest:** {top_rf}\n"
         f"- **Highest chi² scores:** {top_chi}\n"
         f"- **Least important for the forest:** {low_rf}\n\n"
-        "Read the ranking together with the heatmap in tab 3: points per match and win "
-        "rate are strongly correlated, so the forest shares importance between them. If "
-        "home and away variables rank similarly, both teams' form shapes the result, as "
-        "the box plots suggested. Small p-values only show that a relationship exists; "
-        "they do not mean it is strong.")
+        "**What this means:** shots on target and goals scored rank high in both "
+        "methods. Creating chances is a more stable sign of quality than the result of "
+        "five matches, which luck can swing. Points per match ranks high, but the win "
+        "rate ranks low. The heatmap in tab 3 explains this: the two are almost the "
+        "same variable (r ≈ 0.97), so the forest uses one and the other adds little. "
+        "Home and away variables appear in pairs at similar positions, so both teams' "
+        "form matters, as the box plots suggested. The league adds little on its own. "
+        "Small p-values only show that a relationship exists; they do not mean it is "
+        "strong.")
 
     st.subheader("Feature selection: top-k features vs. all features")
     k = st.slider("Number of top features (ranked by forest importance)", 2,

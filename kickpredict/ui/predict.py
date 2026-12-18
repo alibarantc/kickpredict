@@ -5,7 +5,8 @@ import streamlit as st
 from .. import charts, config
 from ..data import latest_form
 
-AUTO = "Pick two teams (form filled in automatically)"
+UPCOMING = "Upcoming fixture"
+AUTO = "Pick two teams"
 MANUAL = "What-if: enter the last-5 results yourself"
 
 
@@ -15,8 +16,9 @@ def _manual_inputs(col, side, defaults):
     draws = col.slider("Draws", 0, 5 - wins, min(defaults[1], 5 - wins), key=f"{side}_d")
     scored = col.number_input("Goals scored (total)", 0, 30, defaults[2], key=f"{side}_gs")
     conceded = col.number_input("Goals conceded (total)", 0, 30, defaults[3], key=f"{side}_gc")
+    sot = col.number_input("Shots on target (total)", 0, 60, defaults[4], key=f"{side}_sot")
     return {"gs": scored / 5, "gc": conceded / 5, "ppm": (3 * wins + draws) / 5,
-            "win": wins / 5}
+            "win": wins / 5, "sot": sot / 5}
 
 
 def _show_result(model, league, forms, home, away, used=None):
@@ -47,14 +49,16 @@ def _show_result(model, league, forms, home, away, used=None):
             "": list(config.FORM_STATS.values()),
             home: [round(forms["home"][s], 2) for s in config.FORM_STATS],
             away: [round(forms["away"][s], 2) for s in config.FORM_STATS],
+            # NaN shots on target are imputed by the pipeline (training median).
         }), hide_index=True, width="stretch")
     if used:
         with st.expander("Matches behind the form"):
             for name, matches in used.items():
                 st.markdown(f"**{name}**")
-                st.dataframe(matches[["Date", "gs", "gc"]]
+                st.dataframe(matches[["Date", "gs", "gc", "sot"]]
                              .assign(Date=matches["Date"].dt.date)
-                             .rename(columns={"gs": "scored", "gc": "conceded"}),
+                             .rename(columns={"gs": "scored", "gc": "conceded",
+                                              "sot": "shots on target"}),
                              hide_index=True)
 
 
@@ -74,7 +78,14 @@ def render(ctx):
         leagues = list(config.LEAGUES)
         league = st.selectbox("League", leagues, index=leagues.index("T1"),
                               format_func=config.LEAGUES.get)
-        mode = st.radio("Input", [AUTO, MANUAL], horizontal=True)
+        raw = ctx["raw"]
+        fixtures = raw[(raw["Div"] == league) & raw["FTR"].isna()].copy()
+        fixtures["Date"] = pd.to_datetime(fixtures["Date"], dayfirst=True, errors="coerce")
+        fixtures = fixtures.dropna(subset=["Date"]).sort_values("Date")
+        modes = ([UPCOMING] if len(fixtures) else []) + [AUTO, MANUAL]
+        mode = st.radio("Input", modes, horizontal=True,
+                        help="In every mode the form values are passed through the same "
+                             "fitted pipeline as the training data.")
 
         in_league = matches[matches["Div"] == league]
         latest = in_league[in_league["Season"] == in_league["Season"].max()]
@@ -82,12 +93,19 @@ def render(ctx):
 
         with st.form("predict"):
             c1, c2 = st.columns(2)
-            if mode == AUTO:
+            if mode == UPCOMING:
+                labels = [f"{r.Date:%d %b} · {r.HomeTeam} vs {r.AwayTeam}"
+                          for r in fixtures.itertuples()]
+                pick = st.selectbox("Fixture (not played yet in the data)",
+                                    range(len(labels)), format_func=labels.__getitem__)
+                home = fixtures["HomeTeam"].iloc[pick]
+                away = fixtures["AwayTeam"].iloc[pick]
+            elif mode == AUTO:
                 home = c1.selectbox("Home team", teams, index=0)
                 away = c2.selectbox("Away team", teams, index=min(1, len(teams) - 1))
             else:
-                manual = {"home": _manual_inputs(c1, "home", (3, 1, 8, 4)),
-                          "away": _manual_inputs(c2, "away", (1, 2, 5, 7))}
+                manual = {"home": _manual_inputs(c1, "home", (3, 1, 8, 4, 25)),
+                          "away": _manual_inputs(c2, "away", (1, 2, 5, 7, 18))}
             submitted = st.form_submit_button("Predict", type="primary",
                                               width="stretch")
 

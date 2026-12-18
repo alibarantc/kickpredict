@@ -15,6 +15,7 @@ LABELS = {
     "home_ppm": "Home: points / match", "home_win": "Home: win rate",
     "away_gs": "Away: goals scored / match", "away_gc": "Away: goals conceded / match",
     "away_ppm": "Away: points / match", "away_win": "Away: win rate",
+    "home_sot": "Home: shots on target / match", "away_sot": "Away: shots on target / match",
     "Div": "League",
 }
 
@@ -121,16 +122,18 @@ def probability_bar(probs: pd.Series, home: str, away: str) -> go.Figure:
             textfont=dict(color="#0b1120", size=15),
             hovertemplate=f"{names[cls]}: %{{x:.1%}}<extra></extra>"))
     fig.update_layout(barmode="stack", xaxis=dict(range=[0, 1], visible=False),
-                      legend=dict(orientation="h", y=-0.3))
+                      legend=dict(orientation="h", y=-0.3, traceorder="normal"))
     return style(fig, height=150)
 
 
 def form_radar(home_form: dict, away_form: dict, home: str, away: str) -> go.Figure:
-    """Both teams' form on a 0-1 scale (goals divided by 3, points by 3)."""
-    axes = ["Attack (goals scored)", "Defence (few goals conceded)", "Points", "Win rate"]
+    """Both teams' form on a 0-1 scale (goals / 3, points / 3, shots on target / 8)."""
+    axes = ["Goals scored", "Few goals conceded", "Points", "Win rate", "Shots on target"]
 
     def scaled(f):
-        return [min(f["gs"] / 3, 1), max(1 - f["gc"] / 3, 0), f["ppm"] / 3, f["win"]]
+        sot = f.get("sot")
+        sot = 0 if sot is None or sot != sot else min(sot / 8, 1)
+        return [min(f["gs"] / 3, 1), max(1 - f["gc"] / 3, 0), f["ppm"] / 3, f["win"], sot]
 
     fig = go.Figure()
     for name, form, color in ((home, home_form, GREEN), (away, away_form, "#f59e0b")):
