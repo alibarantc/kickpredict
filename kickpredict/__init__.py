@@ -1,1 +1,1 @@
-"""Kick Predict: football result prediction from recent form."""
+"""Predictive Football: football result prediction from recent form."""

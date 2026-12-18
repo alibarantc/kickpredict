@@ -13,11 +13,11 @@ def render(ctx):
         "Football is the world's most watched sport, and sports analytics is now part of "
         "how clubs scout, how broadcasters and journalists tell stories and how fans "
         "discuss matches. Before every fixture the first question is *who is in form?* "
-        "Kick Predict measures how much a team's **recent form** alone says about the "
+        "Predictive Football measures how much a team's **recent form** alone says about the "
         "next result. It gives fans and sports journalists a transparent, data-based "
         "starting point, and a baseline that richer models (injuries, line-ups, expected "
         "goals) have to beat.")
-    st.info("Kick Predict is for exploring football data. Its probabilities are not "
+    st.info("Predictive Football is for exploring football data. Its probabilities are not "
             "betting advice.", icon="ℹ️")
 
     st.subheader("Dataset")

@@ -7,7 +7,8 @@ import plotly.graph_objects as go
 from . import config
 
 GREEN = "#22c55e"
-CLASS_COLORS = {"H": GREEN, "D": "#94a3b8", "A": "#f59e0b"}
+AMBER = "#f59e0b"
+CLASS_COLORS = {"H": GREEN, "D": "#94a3b8", "A": AMBER}
 CLASS_COLOR_BY_NAME = {config.CLASS_NAMES[k]: v for k, v in CLASS_COLORS.items()}
 
 LABELS = {
@@ -136,7 +137,7 @@ def form_radar(home_form: dict, away_form: dict, home: str, away: str) -> go.Fig
         return [min(f["gs"] / 3, 1), max(1 - f["gc"] / 3, 0), f["ppm"] / 3, f["win"], sot]
 
     fig = go.Figure()
-    for name, form, color in ((home, home_form, GREEN), (away, away_form, "#f59e0b")):
+    for name, form, color in ((home, home_form, GREEN), (away, away_form, AMBER)):
         values = scaled(form)
         fig.add_trace(go.Scatterpolar(r=values + values[:1], theta=axes + axes[:1],
                                       fill="toself", name=name, line_color=color,

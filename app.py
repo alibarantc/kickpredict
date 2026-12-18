@@ -1,4 +1,4 @@
-"""Kick Predict: predict football results from recent form.
+"""Predictive Football: predict football results from recent form.
 
 Run locally:  streamlit run app.py
 Each tab lives in kickpredict/ui/; this file loads the data, trains the model
@@ -11,9 +11,11 @@ import streamlit as st
 from kickpredict import config
 from kickpredict.data import build_dataset
 from kickpredict.model import evaluate, make_pipeline, modelling_rows, split
-from kickpredict.ui import importance, model_tab, overview, predict, preprocessing, visuals
+from kickpredict.ui import (importance, model_tab, overview, predict, preprocessing, style,
+                            visuals)
 
-st.set_page_config(page_title="Kick Predict", page_icon="⚽", layout="wide")
+st.set_page_config(page_title="Predictive Football", page_icon="⚽", layout="wide")
+style.inject()
 
 # Set only when the app is run on generated sample files to check the layout.
 DEMO = os.environ.get("KICKPREDICT_DEMO") == "1"
@@ -58,7 +60,7 @@ ctx = {
 
 # ----------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.markdown("## ⚽ Kick Predict")
+    st.markdown("## ⚽ Predictive Football")
     st.caption("Random Forest · last-5-match form · 6 European leagues")
     c1, c2 = st.columns(2)
     c1.metric("Test accuracy", f"{metrics['accuracy']:.1%}")
@@ -73,8 +75,9 @@ with st.sidebar:
     st.caption(f"Source: [ESPN soccer scoreboards]({config.SOURCE_PAGE})")
 
 # -------------------------------------------------------------------- page
-st.title("⚽ Kick Predict")
-st.markdown("##### Can a team's last five league matches help predict its next result?")
+style.hero("Predictive Football", "Can a team's last five league matches help predict its next "
+           "result? Six European leagues, Random Forest, honest test results.",
+           f"DATA TO {matches['Date'].max():%d %b %Y}".upper())
 if DEMO:
     st.warning("**Layout preview with generated sample data.** Teams, results and every "
                "number on this page are synthetic and only show how the app will look.",

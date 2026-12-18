@@ -1,8 +1,8 @@
-# ⚽ Kick Predict
+# ⚽ Predictive Football
 
 **Can a team's last five league matches help predict its next result?**
 
-Kick Predict is a Programming for Data Science term project exploring that question across six European football leagues. The Streamlit app lets fans choose a fixture or two clubs, compare their recent form and see three estimated probabilities for the result.
+Predictive Football (repository `kickpredict`) is a Programming for Data Science term project exploring that question across six European football leagues. The Streamlit app lets fans choose a fixture or two clubs, compare their recent form and see three estimated probabilities for the result.
 
 | | |
 | --- | --- |
