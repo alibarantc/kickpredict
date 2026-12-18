@@ -22,15 +22,15 @@ A user chooses one league, a home team and a different away team. The model esti
 | D | Draw | 1–1 |
 | A | Away win | 0–2 |
 
-For example, a supporter might select Galatasaray at home against Fenerbahçe. The interface should show the form behind each estimate, the date of the latest data and the model's historical test accuracy. Reversing the teams changes which club supplies the home features.
+For example, a supporter might select Galatasaray at home against Fenerbahçe. The app shows the form behind each estimate, the date of the latest data and the model's historical test accuracy. Reversing the teams changes which club supplies the home features.
 
-The three probabilities should sum to 100% before rounding. A leading outcome of 42% would still leave a combined 58% chance for the other two outcomes. Historical accuracy measures performance across many matches and cannot establish how reliable a single percentage is.
+The three probabilities sum to 100% before rounding. A leading outcome of 42% would still leave a combined 58% chance for the other two outcomes. Historical accuracy measures performance across many matches and cannot establish how reliable a single percentage is.
 
 ## Data and coverage
 
 The data comes from ESPN's public soccer scoreboards ([espn.com/soccer/scoreboard](https://www.espn.com/soccer/scoreboard)), read through the JSON feed that the ESPN website itself uses (`site.api.espn.com/apis/site/v2/sports/soccer/<league>/scoreboard?dates=YYYYMM`). It covers five seasons, 2022/23 through the running 2026/27 season (until 14 December 2026), with **9,361 fixtures**, of which **9,287 are completed**.
 
-The original plan was [Football-Data.co.uk](https://www.football-data.co.uk/data.php). That site could not be reached from the author's networks in Türkiye (blocked by the mobile operator and intercepted by a campus firewall), so the project switched to ESPN, which also adds match statistics. The code still reads files in the same column layout, so Football-Data CSVs can be dropped into `data/raw/` instead.
+The original plan was [Football-Data.co.uk](https://www.football-data.co.uk/data.php). That site could not be reached from the author's networks in Türkiye (blocked by the mobile operator and intercepted by a network firewall; checked on 17 and 18 December 2026), so the project switched to ESPN, which also adds match statistics. The code still reads files in the same column layout, so Football-Data CSVs can be dropped into `data/raw/` instead.
 
 | Country | Competition | Code in this project | ESPN league |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ For each club, collect its five most recent completed league matches before the 
 | Win rate | Wins ÷ 5 |
 | Shots on target per match | Shots on target by the club ÷ matches with statistics (at least 3 of the 5) |
 
-Computing these values separately for both clubs produces ten numeric predictors. The league code is added as one categorical predictor. The initial design carries recent results across seasons within the same league. If either team has fewer than five earlier results, the app should explain why the fixture is unavailable.
+Computing these values separately for both clubs produces ten numeric predictors. The league code is added as one categorical predictor. Recent results are carried across seasons within the same league. If either team has fewer than five earlier results, the app explains that its form cannot be computed yet. Shots on target is missing when ESPN has no statistics for at least 3 of the 5 matches; such values are filled with the training median inside the model pipeline.
 
 ### Worked example
 
@@ -77,17 +77,17 @@ Suppose a club's previous scores were **2–1, 0–0, 1–2, 3–0 and 1–1**, 
 | --- | --- | --- | --- |
 | 1.40 | 0.80 | 1.60 | 40% |
 
-This example provides a small manual check for the feature calculation. Changing the score of the match being predicted must leave all eight inputs for that match unchanged.
+This example provides a small manual check for the feature calculation. Changing the score of the match being predicted must leave all of that match's inputs unchanged. Both checks are automated in `tests/test_features.py`.
 
 ## Streamlit sections
 
 | Section | What the user can inspect |
 | --- | --- |
 | Data overview | Source, row counts, sample fixtures, column types and the frequency of H, D and A |
-| Visual analysis | A histogram of recent scoring rates and a box plot of points per match by outcome, each with a written interpretation |
+| Visual analysis | A histogram, a box plot by result and a scatter plot of home vs. away form (variables selectable), each with a written interpretation |
 | Preparation | Date conversion, unplayed fixtures, duplicate checks, missing-value handling (dropping vs. median imputation), a correlation heatmap, form bands and one-hot encoding, each with before-and-after views, plus the scale check |
 | Feature importance | Random Forest importance and chi-squared scores on the training seasons, as ranked tables and bar charts, plus a top-k comparison |
-| Model evaluation | Training and test periods, sample sizes, accuracy, error rate and a simple baseline |
+| Model evaluation | Chronological split, the pipeline, why Random Forest, accuracy, error rate, the home-win baseline and a confusion matrix |
 | Match predictor | Upcoming fixture or team selectors (or a what-if form), three probabilities, a form radar chart and test performance |
 
 ## Evaluation
@@ -114,9 +114,11 @@ The model predicts a draw for almost no matches, so most draws are counted as er
 
 ### Interpretation and limitations
 
-- Points per match and win rate overlap. A forest may divide importance between them, so the ranking should be read alongside the correlation heatmap.
-- Five matches can reflect an unusually strong or weak run of opponents. Injuries, transfers and starting lineups are outside the initial scope.
-- A season-end comparison uses the latest available historical form. It cannot account for later fixtures without refreshed data.
+- Points per match and win rate are almost the same variable (r ≈ 0.97). The forest ranks points high and win rate low, so the ranking is read together with the correlation heatmap.
+- Shots on target ranks above goals: creating chances is a steadier sign of quality than five results, which luck can swing.
+- With strong home form (more than 2 points per match) the home side wins 60% of matches; with poor form (less than 1) only 35%. Form shifts the odds but never makes a result certain.
+- Five matches can reflect an unusually strong or weak run of opponents. Injuries, transfers and starting lineups are not used.
+- The prediction tab uses the latest form in the stored data (up to 14 December 2026). Run `scripts/fetch_espn.py` to refresh it.
 - Probability calibration needs separate testing. The estimates are intended for exploring football data.
 
 ## Local setup
@@ -156,6 +158,10 @@ tests/                   Checks for the form calculation and leakage
 data/raw/                One CSV per league and season
 ```
 
+## Deployment
+
+The app is deployed on [Streamlit Community Cloud](https://share.streamlit.io): sign in with GitHub, choose `alibarantc/kickpredict`, branch `main` and `app.py`, then click **Deploy**. The theme comes from `.streamlit/config.toml` and the packages from `requirements.txt`. The data is read from `data/raw/`, so the deployed app needs no internet access to ESPN.
+
 ## Release checklist
 
 - [x] Verify league coverage and compare a calculated form record with the worked example (`tests/test_features.py`).
@@ -167,7 +173,7 @@ data/raw/                One CSV per league and season
 ## References
 
 - [ESPN • soccer scoreboards](https://www.espn.com/soccer/scoreboard) (data source, accessed 18 December 2026)
-- [Football-Data • historical league results](https://www.football-data.co.uk/data.php) (planned source, same column layout)
+- [Football-Data • historical league results](https://www.football-data.co.uk/data.php) (originally planned source; same column layout, not reachable from the author's networks)
 - [Football-Data • column definitions](https://www.football-data.co.uk/notes.txt)
 - [pandas • rolling windows](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.rolling.html)
 - [scikit-learn • RandomForestClassifier](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html)
