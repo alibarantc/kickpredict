@@ -184,4 +184,4 @@ The app is deployed on [Streamlit Community Cloud](https://share.streamlit.io): 
 
 ## AI use statement
 
-I used AI tools as assistants in this project. ChatGPT helped me interpret the assignment and plan the evaluation. Claude (Claude Code) helped me research the data sources, download the ESPN data and write the code and this README. I made the decisions on the topic, the data source, the features, the design and the extra "My team" page. I checked the results by running the tests in `tests/` and the app on the real data; the accuracy and error rate above come directly from the code.
+ChatGPT helped me understand the assignment and plan the evaluation. Claude helped me research and download ESPN data, wrote most of the application code and helped draft this README. I checked the results by running the tests and the app on real data.
